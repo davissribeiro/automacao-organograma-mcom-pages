@@ -1,0 +1,31 @@
+name: Diagnóstico INLABS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 1) Testar login e download no INLABS
+        timeout-minutes: 7
+        env:
+          INLABS_EMAIL: ${{ secrets.INLABS_EMAIL }}
+          INLABS_SENHA: ${{ secrets.INLABS_SENHA }}
+        run: |
+          pip install requests >/dev/null 2>&1 || true
+          python -u scripts/testar_inlabs.py
+
+      - name: 2) Guardar a amostra de XMLs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inlabs-amostra
+          path: amostra
+          if-no-files-found: ignore
