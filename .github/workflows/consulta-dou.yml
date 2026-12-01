@@ -2,15 +2,11 @@ name: Consulta diária ao DOU
 
 on:
   schedule:
-    - cron: '23 14 * * 1-5'   # 11h de Brasília, de segunda a sexta (o ZIP do dia sai por volta das 9h50)
+    - cron: '23 14 * * 1-5'   # 11h23 de Brasília, de segunda a sexta (o INLABS publica a partir das 10h)
   workflow_dispatch:
     inputs:
-      meses:
-        description: 'Opcional. Meses MMAAAA separados por espaço (vazio = mês atual)'
-        required: false
-        default: ''
       desde:
-        description: 'Opcional. Reler atos desde AAAA-MM-DD (vazio = usa dados/estado.json)'
+        description: 'Opcional. Reler o DOU desde AAAA-MM-DD (vazio = usa a data de dados/estado.json)'
         required: false
         default: ''
 
@@ -27,7 +23,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      MESES: ${{ github.event.inputs.meses }}
       DESDE: ${{ github.event.inputs.desde }}
     steps:
       - uses: actions/checkout@v4
@@ -67,12 +62,19 @@ jobs:
         run: |
           gh issue create --title "Organograma: ${{ steps.aplicar.outputs.qtd }} responsável(is) atualizado(s) pelo DOU" --body-file propostas/aviso.txt
 
-      - name: 6) Guardar o relatório completo da consulta
+      - name: 6) Avisar atos para conferir (quando não há troca de responsável)
+        if: steps.consulta.outputs.revisar_novo == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "Organograma: ${{ steps.consulta.outputs.qtd_revisar }} ato(s) do DOU para conferir" --body-file propostas/aviso.txt
+
+      - name: 7) Guardar o relatório completo da consulta
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: consulta-dou
           path: |
             propostas/ultima_consulta.txt
-            paginas
+            propostas/aviso.txt
           if-no-files-found: ignore
