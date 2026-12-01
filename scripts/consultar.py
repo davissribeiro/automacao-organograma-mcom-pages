@@ -5,6 +5,9 @@ Uso: python consultar.py [--zips zips] [--estrutura dados/estrutura.json] [--res
                          [--estado dados/estado.json] [--saida propostas] [--desde AAAA-MM-DD]
 Nao altera nada do organograma: so grava propostas/pendente.json e pendente.txt (quando ha novidade).
 Quando nao ha nenhuma mudanca, avanca dados/estado.json (sempre com margem) para a janela de leitura nao crescer.
+Atos que o robo nao aplica sozinho (decretos de outro orgao, retificacoes, chefias sem unidade no organograma) viram
+um aviso (propostas/aviso.txt) mesmo quando nao ha nenhuma troca de responsavel, uma unica vez por ato
+(dados/estado.json guarda os ja avisados em "revisar_avisados").
 """
 import argparse, glob, json, os, re, sys, zipfile
 from datetime import date, datetime, timedelta
@@ -12,6 +15,7 @@ from datetime import date, datetime, timedelta
 # Quantos dias antes do ultimo dia lido a proxima consulta recomeca. Reler e inofensivo (o mesmo ato nao vira duas mudancas)
 # e da uma nova chance as edicoes extras que o firewall do INLABS recusou.
 MARGEM_DIAS = 3
+GUARDAR_AVISADOS_DIAS = 150   # o INLABS so guarda 4 meses: um ato mais antigo que isso nao volta a aparecer
 sys.path.insert(0, os.path.dirname(__file__))
 import dou
 
@@ -49,14 +53,54 @@ def ler_zips(pasta):
     return list(atos.values()), total, ultimo, cont
 
 
-def avancar_estado(estado, caminho, fim):
-    """Sem nenhuma mudanca pendente, empurra a data-base para frente (nunca para tras)."""
+def avancar_estado(estado, fim):
+    """Sem nenhuma mudanca pendente, empurra a data-base para frente (nunca para tras). Devolve (data, mudou)."""
     atual = datetime.strptime(estado["atualizado_ate"], "%Y-%m-%d").date()
     if fim <= atual:
-        return atual
+        return atual, False
     estado["atualizado_ate"] = fim.isoformat()
-    json.dump(estado, open(caminho, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    return fim
+    return fim, True
+
+
+def so_novos(itens, avisados):
+    """Itens (revisao / chefia sem unidade) de atos que ainda nao foram avisados, sem repetir o mesmo ato."""
+    vistos, out = set(), []
+    for x in itens:
+        if x["id"] in avisados:
+            continue
+        out.append(x)
+        vistos.add(x["id"])
+    return out
+
+
+def marcar_avisados(estado, itens, hoje):
+    av = {k: v for k, v in (estado.get("revisar_avisados") or {}).items()
+          if (hoje - datetime.strptime(v, "%Y-%m-%d").date()).days <= GUARDAR_AVISADOS_DIAS}
+    for x in itens:
+        av[x["id"]] = hoje.isoformat()
+    estado["revisar_avisados"] = av
+
+
+def texto_revisao(revisar, sem_unidade, ini, ultimo):
+    L = ["ATOS DO DOU QUE O ROBÔ NÃO APLICA SOZINHO (NENHUMA TROCA DE RESPONSÁVEL FOI APLICADA)",
+         f"Atos do DOU lidos de {dou.data_br(ini)} até {dou.data_br(ultimo)}. Este aviso não se repete para o mesmo ato.", ""]
+    if revisar:
+        L.append(f"PARA REVISÃO MANUAL ({len(revisar)})")
+        for r in revisar:
+            L.append(f"- {r['data']} | {r['titulo']} (id {r['id']}) — {r['motivo']}")
+            L.append(f"    {r['trecho'][:220]}")
+        L.append("")
+    if sem_unidade:
+        L.append(f"CHEFIAS QUE NÃO ACHARAM UNIDADE NO ORGANOGRAMA ({len(sem_unidade)})")
+        for e in sem_unidade:
+            L.append(f"- {e['data']} | {e['verbo']} {e['pessoa']} | {e['cargo']} {e['codigo']} (id {e['id']}) — {e['resultado']}")
+        L.append("")
+    L += ["O QUE FAZER",
+          "Confira o ato no DOU. Se for troca de responsável de uma unidade do organograma, edite data/responsaveis.json no GitHub",
+          "(a página lê sozinha). O código da unidade (ex.: setel) está em dados/estrutura.json. Exemplo de entrada, dentro de \"unidades\":",
+          '  "setel": {"person": "Nome Completo", "sigla": "SETEL", "desde": "AAAA-MM-DD", "ato": "id do ato"}',
+          "Se o ato não muda nada do organograma, não precisa fazer nada."]
+    return "\n".join(L)
 
 
 def main():
@@ -88,7 +132,11 @@ def main():
     for x in cont["ilegiveis"]:
         print(f"  ILEGÍVEL: {x}")
         print(f"::warning::Ato do MCom que o robô não conseguiu ler: {x}")
-    print(f"Chefias lidas: {len(ledger)} | mudanças: {len(mudancas)} | para revisão: {len(revisar)}")
+    sem_unidade = [e for e in ledger if e["resultado"].startswith("sem unidade")]
+    avisados = estado.get("revisar_avisados") or {}
+    revisar_novos, sem_unidade_novos = so_novos(revisar, avisados), so_novos(sem_unidade, avisados)
+    print(f"Chefias lidas: {len(ledger)} | mudanças: {len(mudancas)} | para revisão: {len(revisar)} "
+          f"(novas: {len(revisar_novos)}) | chefias sem unidade: {len(sem_unidade)} (novas: {len(sem_unidade_novos)})")
 
     base = estado.get("base", "")
     texto = dou.relatorio(mudancas, ledger, revisar, ini, ultimo, base)
@@ -106,25 +154,43 @@ def main():
     mudou = bool(mudancas) and antigo.get("hash") != novo_hash
     if mudou or (not mudancas and antigo.get("mudancas")):
         json.dump({"gerado_em": date.today().isoformat(), "janela_inicio": ini.isoformat(), "janela_fim": fim.isoformat(), "ultimo_dia_lido": ultimo.isoformat(),
-                   "hash": novo_hash, "mudancas": mudancas, "revisar": revisar,
-                   "sem_unidade": [e for e in ledger if e["resultado"].startswith("sem unidade")]}, open(pj, "w", encoding="utf-8"),
+                   "hash": novo_hash, "mudancas": mudancas, "revisar": revisar_novos,
+                   "sem_unidade": sem_unidade_novos}, open(pj, "w", encoding="utf-8"),
                   ensure_ascii=False, indent=1)
         open(os.path.join(a.saida, "pendente.txt"), "w", encoding="utf-8").write(texto)
-    saida = os.environ.get("GITHUB_OUTPUT")
-    if saida:
-        with open(saida, "a") as f:
-            f.write(f"mudou={'true' if mudou else 'false'}\nqtd={len(mudancas)}\n")
+    avisar_revisao = False
+    sujo = False
+    hoje = date.today()
     if not mudancas:
         # nada a aplicar: limpa proposta antiga e avanca a data-base
         for nome in ("pendente.json", "pendente.txt"):
             f = os.path.join(a.saida, nome)
             if os.path.exists(f):
                 os.remove(f)
-        antes = estado["atualizado_ate"]
-        novo = avancar_estado(estado, a.estado, fim)
-        if novo.isoformat() != antes:
-            print(f"Data-base avançada: {dou.data_br(datetime.strptime(antes, '%Y-%m-%d').date())} → {dou.data_br(novo)} "
+        antes = datetime.strptime(estado["atualizado_ate"], "%Y-%m-%d").date()
+        novo, andou = avancar_estado(estado, fim)
+        if andou:
+            sujo = True
+            print(f"Data-base avançada: {dou.data_br(antes)} → {dou.data_br(novo)} "
                   f"(a próxima consulta recomeça com {MARGEM_DIAS} dias de margem).")
+        if revisar_novos or sem_unidade_novos:
+            # sem troca para aplicar, mas ha atos para conferir: o aviso sai sozinho (uma vez por ato)
+            open(os.path.join(a.saida, "aviso.txt"), "w", encoding="utf-8").write(texto_revisao(revisar_novos, sem_unidade_novos, ini, ultimo))
+            marcar_avisados(estado, revisar_novos + sem_unidade_novos, hoje)
+            avisar_revisao, sujo = True, True
+            print(f"Aviso de revisão gerado: {len(revisar_novos)} ato(s) para revisar, {len(sem_unidade_novos)} chefia(s) sem unidade.")
+    elif mudou and (revisar_novos or sem_unidade_novos):
+        # a Issue de "responsaveis atualizados" (aplicar.py) ja leva esses itens: marca como avisados
+        marcar_avisados(estado, revisar_novos + sem_unidade_novos, hoje)
+        sujo = True
+    if sujo:
+        json.dump(estado, open(a.estado, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    saida = os.environ.get("GITHUB_OUTPUT")
+    if saida:
+        with open(saida, "a") as f:
+            f.write(f"mudou={'true' if mudou else 'false'}\nqtd={len(mudancas)}\n"
+                    f"revisar_novo={'true' if avisar_revisao else 'false'}\n"
+                    f"qtd_revisar={len({x['id'] for x in revisar_novos + sem_unidade_novos}) if avisar_revisao else 0}\n")
     print("Novidade a notificar." if mudou else "Sem novidade desde a última consulta.")
 
 
