@@ -2,7 +2,7 @@ name: Consulta diária ao DOU
 
 on:
   schedule:
-    - cron: '0 14 * * 1-5'   # 11h de Brasília, de segunda a sexta (o ZIP do dia sai por volta das 9h50)
+    - cron: '23 14 * * 1-5'   # 11h de Brasília, de segunda a sexta (o ZIP do dia sai por volta das 9h50)
   workflow_dispatch:
     inputs:
       meses:
