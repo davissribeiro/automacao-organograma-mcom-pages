@@ -7,8 +7,9 @@ Credenciais: variaveis INLABS_EMAIL e INLABS_SENHA (Secrets do GitHub). Nunca sa
 
 Uso: python baixar_inlabs.py [--desde AAAA-MM-DD] [--ate AAAA-MM-DD] [--estado dados/estado.json] [--saida zips]
 Saida: 0 = ok | 1 = falha (login, nenhum ZIP, ou a Secao 2 de um dia util nao baixou) | 2 = faltam os Secrets.
-Se algum DIA UTIL da edicao principal falhar, o script termina com erro: assim o estado nao avanca e o dia
-nao se perde (a proxima execucao tenta de novo). Falha so na edicao extra vira aviso.
+Se a edicao principal de um DIA UTIL ANTERIOR a hoje falhar, o script termina com erro: assim o estado nao avanca e o dia
+nao se perde (a proxima execucao tenta de novo). Falha so na edicao extra, ou so na edicao de HOJE (que o INLABS pode
+ainda nao ter publicado), vira aviso: o dia sera lido na proxima execucao, pela margem de dias do consultar.py.
 """
 import argparse, io, json, os, re, sys, time, zipfile
 from datetime import date, datetime, timedelta, timezone
@@ -191,9 +192,14 @@ def main():
                 ausentes += 1
                 if sec == "DO2" and util:
                     p("%s %-5s sem arquivo (feriado, ou ainda nao publicado)" % (iso, sec))
-            elif sec == "DO2" and util:
+            elif sec == "DO2" and util and dia != ate:
                 fatais.append(iso)
                 p("%s %-5s ERRO: %s" % (iso, sec, dado))
+            elif sec == "DO2" and util:
+                # hoje: o INLABS pode ainda nao ter publicado o dia (ou o firewall recusou). Nao derruba a consulta.
+                avisos.append("%s %s: %s" % (iso, sec, dado))
+                p("%s %-5s aviso: %s (e o dia de hoje; sera lido na proxima execucao)" % (iso, sec, dado))
+                aviso("INLABS: a edicao de hoje (%s) ainda nao baixou (%s). Os dias anteriores foram lidos; ela sera tentada de novo na proxima execucao." % (iso, dado))
             else:
                 avisos.append("%s %s: %s" % (iso, sec, dado))
                 p("%s %-5s aviso: %s" % (iso, sec, dado))
@@ -210,3 +216,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
