@@ -1,6 +1,6 @@
 {
  "versao": 1,
- "ate": "2026-11-24",
+ "ate": "2026-12-08",
  "unidades": {
   "cgai": {
    "person": "Patrick Leonardo de Faria e Silva",
@@ -37,6 +37,12 @@
    "sigla": "COLOP",
    "desde": "2026-08-03",
    "ato": "24183275"
+  },
+  "disti": {
+   "person": "",
+   "sigla": "DISTI",
+   "desde": "2026-12-08",
+   "ato": "24722263"
   },
   "seinf": {
    "person": "Lorran Moreira Silva",

@@ -1,5 +1,8 @@
 {
- "atualizado_ate": "2026-12-01",
+ "atualizado_ate": "2026-12-05",
  "base": "Planilha Geral de Cargos MCom (21/07/2026) + atos do DOU",
- "ignorados": []
+ "ignorados": [],
+ "revisar_avisados": {
+  "24722260": "2026-12-08"
+ }
 }

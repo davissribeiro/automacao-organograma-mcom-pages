@@ -171,5 +171,27 @@
     "n": 9
    }
   ]
+ },
+ {
+  "aplicado_em": "2026-12-08 16:38",
+  "mudancas": [
+   {
+    "no": "disti",
+    "sigla": "DISTI",
+    "unidade": "Divisão de Serviços de Tecnologia da Informação",
+    "de": "Jair Rodrigues Fernandes",
+    "para": "",
+    "confianca": "alta",
+    "topo": false,
+    "atos": [
+     {
+      "id": "24722263",
+      "data": "08/12/2026",
+      "titulo": "PORTARIA MCOM Nº 434, DE 4 DE DEZEMBRO DE 2026"
+     }
+    ],
+    "n": 1
+   }
+  ]
  }
 ]
