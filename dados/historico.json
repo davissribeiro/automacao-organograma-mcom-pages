@@ -193,5 +193,27 @@
     "n": 1
    }
   ]
+ },
+ {
+  "aplicado_em": "2026-12-16 07:03",
+  "mudancas": [
+   {
+    "no": "dipsi",
+    "sigla": "DIPSI",
+    "unidade": "Divisão de Projetos de Sistemas",
+    "de": "Arlindo Souza Amaral Neto",
+    "para": "",
+    "confianca": "alta",
+    "topo": false,
+    "atos": [
+     {
+      "id": "24762295",
+      "data": "16/12/2026",
+      "titulo": "PORTARIA MCOM Nº 448, DE 15 DE DEZEMBRO DE 2026"
+     }
+    ],
+    "n": 1
+   }
+  ]
  }
 ]
