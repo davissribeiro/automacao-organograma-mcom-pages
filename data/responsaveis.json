@@ -1,12 +1,18 @@
 {
  "versao": 1,
- "ate": "2026-12-16",
+ "ate": "2026-12-18",
  "unidades": {
   "cgai": {
    "person": "Patrick Leonardo de Faria e Silva",
    "sigla": "CGAI",
    "desde": "2026-07-30",
    "ato": "24174857"
+  },
+  "cggi": {
+   "person": "Gabriele Sobreira de Andrade",
+   "sigla": "CGGI",
+   "desde": "2026-12-17",
+   "ato": "24764117"
   },
   "cgvi": {
    "person": "Carlos Eduardo Lacerda Veiga",

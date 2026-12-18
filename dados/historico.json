@@ -215,5 +215,27 @@
     "n": 1
    }
   ]
+ },
+ {
+  "aplicado_em": "2026-12-18 19:02",
+  "mudancas": [
+   {
+    "no": "cggi",
+    "sigla": "CGGI",
+    "unidade": "Coordenação-Geral de Gestão da Informação",
+    "de": "",
+    "para": "Gabriele Sobreira de Andrade",
+    "confianca": "alta",
+    "topo": false,
+    "atos": [
+     {
+      "id": "24764117",
+      "data": "17/12/2026",
+      "titulo": "PORTARIA MCOM Nº 449, DE 15 DE DEZEMBRO DE 2026"
+     }
+    ],
+    "n": 1
+   }
+  ]
  }
 ]
